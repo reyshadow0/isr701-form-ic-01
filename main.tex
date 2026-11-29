@@ -5,7 +5,7 @@
 \newcommand{\nombreactividad}{Arquitecturas distribuidas en la industria: Airbnb SOA}
 \newcommand{\estudiante}{Castro Coello Mario Sebastián}
 \newcommand{\repositorio}{https://github.com/reyshadow0/isr701-form-ic-01}
-\newcommand{\fechaentrega}{26 de noviembre de 2026}
+\newcommand{\fechaentrega}{28 de noviembre de 2026}
 
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
@@ -67,16 +67,26 @@
 % Empresa, sistema y escala, con cifras citadas.
 \subsection{Descripción del caso}
 
+Airbnb es una plataforma de alquiler de alojamientos. Su equipo de ingeniería pasó de unas 90 personas en 2014 a más de 1000 en 2018 \cite{Tai2018}. En 2018 tenía más de 250 servicios y más de 1000 endpoints hechos con su marco basado en Thrift, y hacía unos 10\,000 despliegues por semana (figs.~\ref{fig:fuente-p09} y~\ref{fig:fuente-p10}). Jessica Tai, del equipo de Core Services, contó la migración en QCon San Francisco 2018.
+
 % Por qué se eligió el estilo y qué había antes.
 \subsection{Por qué SOA y qué había antes}
+
+Antes había un monolito Ruby on Rails, Monorail, con una sola base de datos. En 2015, con más de 200 ingenieros, se subían 200 commits diarios y Monorail pasaba en promedio unas 15 horas bloqueado por reversiones (fig.~\ref{fig:fuente-p04}). Los módulos estaban acoplados, un cambio local rompía otras funciones y los despliegues tardaban horas (fig.~\ref{fig:fuente-p05}). Eligieron SOA para que cada servicio tenga un dueño claro, se despliegue y escale por separado y sea el único que lee y escribe sus datos \cite{Tai2018}. Tai lo llama SOA, pero también habla de migrar «a microservicios». Velepucha y Flores \cite{Velepucha2023} señalan que muchas organizaciones adoptan microservicios para modernizar aplicaciones heredadas, y relacionan esa división con la modularización de Parnas, que busca sistemas más flexibles y fáciles de entender.
 
 % Beneficios, medibles si la fuente los da.
 \subsection{Beneficios}
 
+Los despliegues pasaron de horas a minutos, hubo menos reversiones y cada servicio tiene menos ingenieros encima (fig.~\ref{fig:fuente-p09}). De 2017 a 2018 pasaron de 3000 a 10\,000 despliegues por semana, de uno cada 3,5 minutos a uno por minuto. La página de búsqueda quedó 3 veces más rápida y la de descripción del alojamiento, más de 10 veces (fig.~\ref{fig:fuente-p10}). Tai aclara que eso no vino de SOA, sino de pasar servicios de Ruby, que corre en un solo hilo, a Java. Blinowski et al.\ \cite{Blinowski2022} encontraron algo parecido: en una sola máquina, un monolito rinde mejor que su versión en microservicios.
+
 \subsection{Desafíos y cómo se resolvieron}
+
+Los datos de homes se usaban en miles de puntos del código. En vez de cambiar cada llamada, escribieron un adaptador propio de ActiveRecord que manda la consulta al servicio (fig.~\ref{fig:fuente-p06}). Los callbacks de Rails se cambiaron por eventos de SpinalTap sobre Kafka (fig.~\ref{fig:fuente-p05}). Para no romper nada compararon las lecturas de Monorail y del servicio, desde el 1\,\% del tráfico hasta el 100\,\%, y las escrituras contra una base sombra (fig.~\ref{fig:fuente-p07}). Migraron por endpoint y por atributo, y aun así el sitio se cayó algunas veces al inicio (fig.~\ref{fig:fuente-p08}). Crear un servicio tomaba semanas: lo resolvieron con Thrift como IDL para generar el código, tráfico replicado, Diffy, canary y métricas estándar (fig.~\ref{fig:fuente-p09}). Siguen abiertas la latencia y las fallas de red, la consistencia entre bases y el paso de EC2 a Kubernetes (fig.~\ref{fig:fuente-p10}).
 
 % Qué tomaría y qué no para el PFC del equipo BCCP, y por qué.
 \subsection{Aplicación al proyecto fin de curso}
+
+Del caso tomaría para el PFC del equipo BCCP, que gestiona las predefensas de Titulación II, que cada servicio sea el único dueño de sus datos, como ya fija el ADR-001 con una base por servicio. También el contrato en un IDL, que en el PFC es el archivo \texttt{.proto} de gRPC entre Evaluación y actas y Solicitudes y documentos, y los cambios de estado como eventos, que van por RabbitMQ. No tomaría el marco propio de servicios, Diffy ni la base sombra: Airbnb los necesitó por cientos de servicios y miles de ingenieros, y el PFC tiene cinco servicios, cuatro integrantes y de 10 a 12 estudiantes por período. Tampoco usaría la velocidad como argumento: igual que dice Tai, el ADR-001 no distribuye por rendimiento \cite{Blinowski2022}.
 
 \clearpage
 
@@ -89,6 +99,8 @@
 % Páginas 4 a 10 de 13 de la transcripción impresa desde InfoQ, resaltadas a mano.
 % Cada figura va en su propia página; escribe el pie de cada una dentro de \caption{}.
 \subsection{Captura de la fuente principal}
+
+Las figuras~\ref{fig:fuente-p04} a~\ref{fig:fuente-p10} son las páginas 4 a 10 de las 13 de la transcripción de la charla en InfoQ \cite{Tai2018}, que imprimí, resalté a mano y escaneé.
 
 \begin{figure}[p]
   \centering
@@ -142,6 +154,8 @@
 % Un sistema que uso o conozco de primera mano con el mismo estilo.
 \subsection{Un sistema que conozco con el mismo estilo}
 
+El sistema con este estilo que conozco de primera mano es el esqueleto del PFC que armé en la entrega E1 (carpeta \nolinkurl{src/} del repositorio \nolinkurl{isr701-pfc}). Tiene dos servicios en procesos separados. Solicitudes y documentos es un servidor gRPC en el puerto 50051, y Evaluación y actas le consulta una solicitud y espera la respuesta como máximo 5~segundos. Igual que en Airbnb, el contrato entre los dos está en un archivo de interfaz (\texttt{solicitudes.proto}, en lugar de Thrift) y el código del cliente y del servidor se genera con \texttt{grpcio-tools}. Solo Solicitudes entrega el dato del informe y del porcentaje de URKUND; Evaluación no lee su base. Si Solicitudes no responde, Evaluación muestra el error y no sigue, que es la desventaja de las fallas de red que Tai menciona para SOA \cite{Tai2018}.
+
 \subsection{Declaración de uso de inteligencia artificial}
 
 \begingroup
@@ -159,7 +173,13 @@
   \endhead
   \bottomrule
   \endlastfoot
-   & & & \\
+  Claude (Anthropic) en Claude Code, app de escritorio & Claude Opus 5.5 & Comparar cuatro casos con su fuente oficial (Uber, Airbnb, Netflix y Atlassian) para elegir uno. & Elegí Airbnb, imprimí la transcripción de InfoQ y resalté a mano lo que uso (figs.~\ref{fig:fuente-p04} a~\ref{fig:fuente-p10}). \\
+  \midrule
+  Claude (Anthropic) en Claude Code & Claude Opus 5.5 & Buscar referencias académicas desde 2021 y bajar sus datos de doi.org con un script. & El script \texttt{verificar-referencias.ps1} contrastó cada entrada con doi.org. Claude leyó el resumen de cada artículo en IEEE Xplore para que lo citado esté en él. \\
+  \midrule
+  Claude (Anthropic) en Claude Code & Claude Opus 5.5 & Redactar los cinco apartados del análisis, la sección del sistema que conozco y esta tabla. Los pies de las figuras los escribí yo. & Claude contrastó cada cifra con la transcripción de InfoQ (consultada el 28/11/2026) y con mis páginas resaltadas, y lo dicho del PFC con el ADR-001, el ADR-002 y el código de \nolinkurl{src/} del repositorio \nolinkurl{isr701-pfc}. \\
+  \midrule
+  Claude (Anthropic) en Claude Code & Claude Opus 5.5 & Armar la estructura del \texttt{.tex}, insertar las capturas, corregir un error de compilación (un \% sin escapar) y el script de la carátula del SGA, y compilar. & Compilación con pdflatex, biber y dos pasadas de pdflatex, sin errores, desbordes ni citas sin resolver. \\
 \end{xltabular}
 \endgroup
 
